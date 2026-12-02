@@ -41,6 +41,7 @@ export default function Viewer() {
   const [error, setError] = useState<string | null>(null);
   const [position, setPosition] = useState(0);
   const [copied, setCopied] = useState(false);
+  const [query, setQuery] = useState("");
   const [autoOpen, setAutoOpen] = useState<"on" | "turningOff" | "off" | "dismissed">("on");
   const videoRef = useRef<HTMLVideoElement | null>(null);
   // Apple's on-device recognizer hands back one segment per word, so the raw
@@ -107,7 +108,22 @@ export default function Viewer() {
     return <main className="h-screen bg-surface" />;
   }
 
-  const activeLine = lines.findIndex((line) => position >= line.startMs && position < line.endMs);
+  const normalizedQuery = query.trim().toLowerCase();
+  const filteredFrames = useMemo(
+    () =>
+      normalizedQuery
+        ? (recording?.frames ?? []).filter((frame) => frame.reason.toLowerCase().includes(normalizedQuery))
+        : (recording?.frames ?? []),
+    [recording?.frames, normalizedQuery],
+  );
+  const filteredLines = useMemo(
+    () =>
+      normalizedQuery
+        ? lines.filter((line) => line.text.toLowerCase().includes(normalizedQuery))
+        : lines,
+    [lines, normalizedQuery],
+  );
+  const activeLine = filteredLines.findIndex((line) => position >= line.startMs && position < line.endMs);
 
   return (
     <main className="flex h-screen flex-col overflow-hidden bg-surface text-ink-text">
@@ -179,11 +195,21 @@ export default function Viewer() {
         </section>
 
         <aside className="flex w-[380px] shrink-0 flex-col overflow-y-auto border-l border-subtle">
-          {recording.frames.length > 0 && (
+          <div className="sticky top-0 z-10 border-b border-subtle bg-surface px-5 py-3">
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search moments or transcript…"
+              aria-label="Search moments or transcript"
+              className="w-full rounded-xl bg-row px-3 py-1.5 text-[13px] text-ink-text placeholder:text-ink-muted focus:outline-none focus:ring-2 focus:ring-flash-500/50"
+            />
+          </div>
+          {filteredFrames.length > 0 && (
             <div className="border-b border-subtle px-5 py-4">
               <h2 className="pb-3 text-[13px] font-bold uppercase tracking-wide text-ink-secondary">{t("keyMoments")}</h2>
               <div className="space-y-3">
-                {recording.frames.map((frame) => (
+                {filteredFrames.map((frame) => (
                   <button
                     key={`${frame.timestampMs}-${frame.path}`}
                     type="button"
@@ -203,11 +229,13 @@ export default function Viewer() {
 
           <div className="px-5 py-4">
             <h2 className="pb-3 text-[13px] font-bold uppercase tracking-wide text-ink-secondary">{t("transcript")}</h2>
-            {lines.length === 0 ? (
-              <p className="text-[13px] text-ink-secondary">{recording.stage === "ready" ? t("noSpeech") : t("transcribing")}</p>
+            {filteredLines.length === 0 ? (
+              <p className="text-[13px] text-ink-secondary">
+                {normalizedQuery ? "No matching transcript lines." : recording.stage === "ready" ? t("noSpeech") : t("transcribing")}
+              </p>
             ) : (
               <div className="space-y-1">
-                {lines.map((line, index) => (
+                {filteredLines.map((line, index) => (
                   <button
                     key={`${line.startMs}-${index}`}
                     type="button"

@@ -19,6 +19,10 @@ import {
   type ModelPreset,
   type TranscriptionKind,
 } from "./settings-api";
+import {
+  validateModelSettings,
+  validateTranscriptionSettings,
+} from "./validateLocalSettings";
 
 /**
  * Settings → Preferences in the local edition, in place of the official
@@ -193,7 +197,22 @@ function ModelProviderSection({ settings, onSaved }: { settings: LocalSettingsDt
     }
   };
 
+  const validation = validateModelSettings({
+    preset,
+    model,
+    baseUrl,
+    hasStoredKey: hasKey,
+    keyDraft,
+    replacingKey,
+    keyRequirement: info.key,
+    supportsUrl: info.url,
+  });
+
   const save = async () => {
+    if (!validation.valid) {
+      setMessage({ tone: "error", text: validation.firstError ?? "Check the highlighted fields." });
+      return;
+    }
     setSaving(true);
     setMessage(null);
     try {
@@ -377,7 +396,20 @@ function TranscriptionSection({ settings, onSaved }: { settings: LocalSettingsDt
     setModel(next === choiceOf(stored) ? stored.model ?? "" : "");
   };
 
+  const validation = validateTranscriptionSettings({
+    kind,
+    localModel,
+    hasStoredKey: hasKey,
+    keyDraft,
+    replacingKey,
+    isKeyedProvider: keyed,
+  });
+
   const save = async () => {
+    if (!validation.valid) {
+      setMessage({ tone: "error", text: validation.firstError ?? "Check the highlighted fields." });
+      return;
+    }
     setSaving(true);
     setMessage(null);
     try {
